@@ -22,13 +22,21 @@ A concise record of the setup, safe debloat workflow, and real-world Android 12 
 - **Fix:** Store all custom assets in **app-scoped external storage** (`/sdcard/Android/data/com.dinesh.oglauncher/files/`), which requires zero runtime permissions and is always readable on cold boot. Also add a self-healing check in `MainActivity.onResume()` if external storage mounts slightly after `onCreate()`.
 
 ### B. TCL G09 Volume Auto-Repeat vs. Accessibility Key Helpers
-- On TCL G09 Android 12, **any bound Accessibility Service with `CAPABILITY_CAN_FILTER_KEY_EVENTS` (`capabilities=8`)** (such as `InputKeyService` for remapping dedicated Netflix/YouTube/Prime remote buttons) causes Android's input dispatcher to drop held volume key repeats — holding Volume Up/Down moves only one step per press.
-- **Resolution:**
-  - For **100% native smooth hold-to-ramp volume**, keep `enabled_accessibility_services` empty (`accessibility_enabled 0`):
-    ```bash
-    adb shell "settings put secure enabled_accessibility_services ''; settings put secure accessibility_enabled 0"
-    ```
-  - Trade-off: Dedicated vendor shortcut buttons (Netflix/YouTube/Prime) on the physical remote won't fire while stock `launcherx` is disabled and no key-filtering service is bound, so keep your favorite apps pinned to the Home dock.
+- On the tested TCL G09 firmware, enabling a key-filtering accessibility helper broke held-volume repeats. Disabling the helper restored native volume handling; merely turning its filtering flag off was not sufficient in the real-remote check.
+- A real-remote trace showed a 1.9-second Volume Down hold changing only one volume level. The helper received the Settings key (`KEYCODE_NOTIFICATION`, 83), but **no volume key callbacks**. Moving the helper to another process or adding a repeat timer inside it cannot repair events it never receives.
+- **Chosen setup:** No OG accessibility service, volume interception, or `WRITE_SECURE_SETTINGS` permission. Use the top-bar Settings or Wi-Fi icon to open the OG Control Center. Disable experimental key-remapping helpers through Accessibility settings; do not clear unrelated accessibility services that someone needs.
+- After removing the helper, a real-remote capture showed five volume levels during a 0.89-second hold and three during a 0.60-second hold. Smooth volume was also confirmed by the person using the remote.
+- The physical Settings key invokes `android.app.action.TOGGLE_NOTIFICATION_HANDLER_PANEL`, handled by `com.google.android.apps.tv.launcherx/.dashboard.DashboardHandler`. Disabling the Google TV package also disables this panel.
+- Re-enabling that package restored its panel, but this firmware resolved Home to Google's higher-priority activity even after `cmd package set-home-activity` saved OG as preferred. Disabling only Google's Home component was refused by the TV. The package was therefore returned to its disabled state to preserve OG Home; no protection was bypassed.
+- Dedicated vendor shortcut buttons may also be unavailable with the stock launcher disabled. Keep favorite apps pinned to the Home dock.
+
+To return to Google Home and its native Settings panel later, first keep a working launcher installed, then:
+
+```bash
+adb -s <tv-ip>:5555 shell pm enable --user 0 com.google.android.apps.tv.launcherx
+adb -s <tv-ip>:5555 shell cmd package set-home-activity --user 0 com.google.android.apps.tv.launcherx/.home.HomeActivity
+adb -s <tv-ip>:5555 shell input keyevent HOME
+```
 
 ### C. Boot & Wake Directly to Live TV / HDMI (Set-Top Box)
 - When replacing the stock launcher, the TV boots to your Home launcher by default instead of your HDMI set-top box (`com.tcl.tv`).

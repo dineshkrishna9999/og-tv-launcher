@@ -14,6 +14,7 @@ import android.net.ConnectivityManager;
 import android.net.NetworkCapabilities;
 import android.net.wifi.WifiInfo;
 import android.net.wifi.WifiManager;
+import android.os.Build;
 import android.os.Environment;
 import android.os.Handler;
 import android.os.Looper;
@@ -215,7 +216,8 @@ final class ControlCenter {
                 WifiManager wm = (WifiManager) ctx.getApplicationContext().getSystemService(Context.WIFI_SERVICE);
                 @SuppressWarnings("deprecation")
                 WifiInfo info = wm != null ? wm.getConnectionInfo() : null;
-                int rssi = info != null ? info.getRssi() : nc.getSignalStrength();
+                int rssi = info != null ? info.getRssi()
+                        : Build.VERSION.SDK_INT >= 29 ? nc.getSignalStrength() : -100;
                 level = WifiManager.calculateSignalLevel(rssi, 5);
                 String[] quality = {"Very weak", "Weak", "Fair", "Good", "Excellent"};
                 StringBuilder sb = new StringBuilder(quality[Math.max(0, Math.min(4, level))]);
