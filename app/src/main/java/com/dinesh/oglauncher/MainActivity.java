@@ -179,6 +179,7 @@ public class MainActivity extends Activity implements AppCardAdapter.Listener {
         tabHomeBar = findViewById(R.id.tab_home_bar);
         tabCinemaBar = findViewById(R.id.tab_cinema_bar);
         tabAppsBar = findViewById(R.id.tab_apps_bar);
+        backdropView.setAccentListener(this::applySceneAccent);
 
         statusClock = findViewById(R.id.status_clock);
         btnAudio = findViewById(R.id.btn_audio);
@@ -348,6 +349,16 @@ public class MainActivity extends Activity implements AppCardAdapter.Listener {
             } else if (tabIndex == TAB_APPS) {
                 appsSidebarRv.requestFocus();
             }
+        }
+    }
+
+    /** Tints focus stroke and tab underline with the dominant hue of the current backdrop. */
+    private void applySceneAccent(int color) {
+        AppCardAdapter.setAccent(color);
+        int[] laser = {SceneAccent.withAlpha(color, 0), color, SceneAccent.withAlpha(color, 0)};
+        for (View bar : new View[]{tabHomeBar, tabCinemaBar, tabAppsBar}) {
+            bar.setBackground(new android.graphics.drawable.GradientDrawable(
+                    android.graphics.drawable.GradientDrawable.Orientation.LEFT_RIGHT, laser));
         }
     }
 

@@ -48,11 +48,17 @@
             android:textStyle="bold" />
     </LinearLayout>
 
-    <!-- Razor-sharp focus stroke overlay -->
+    <!-- One-shot light sweep played on focus -->
+    <View
+        android:id="@+id/card_shine"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:background="@drawable/bg_card_shine"
+        android:visibility="invisible" />
+
+    <!-- Focus stroke, tinted with the scene accent in code -->
     <View
         android:id="@+id/card_stroke"
         android:layout_width="match_parent"
-        android:layout_height="match_parent"
-        android:background="@drawable/bg_card_focus_stroke"
-        android:duplicateParentState="true" />
+        android:layout_height="match_parent" />
 </FrameLayout>

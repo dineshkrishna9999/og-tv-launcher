@@ -2,6 +2,7 @@ package com.dinesh.oglauncher;
 
 import android.graphics.Bitmap;
 import android.graphics.Outline;
+import android.graphics.drawable.GradientDrawable;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
@@ -10,8 +11,12 @@ import android.widget.ImageView;
 import android.widget.TextView;
 
 import androidx.annotation.NonNull;
+import androidx.dynamicanimation.animation.DynamicAnimation;
+import androidx.dynamicanimation.animation.SpringAnimation;
+import androidx.dynamicanimation.animation.SpringForce;
 import androidx.recyclerview.widget.RecyclerView;
 
+import java.lang.ref.WeakReference;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -20,7 +25,8 @@ import java.util.List;
  * - True hardware-accelerated rounded corner clipping (12dp radius)
  * - Automatic custom 640x360 artwork from /sdcard/OGLauncher/cards/<pkg>.jpg
  * - Zero grey banner bars; brand colors stay intact
- * - Subtle 1.06x scale + hairline crimson focus border
+ * - Spring lift, slight curved-screen tilt, one-shot light sweep
+ * - Focus stroke tinted with the current scene accent
  */
 public class AppCardAdapter extends RecyclerView.Adapter<AppCardAdapter.CardVH> {
 
@@ -28,6 +34,22 @@ public class AppCardAdapter extends RecyclerView.Adapter<AppCardAdapter.CardVH> 
         void onAppClick(AppRepository.AppItem item);
         void onAppLongClick(AppRepository.AppItem item);
         void onAppFocused(AppRepository.AppItem item);
+    }
+
+    private static final float FOCUS_SCALE = 1.07f;
+    private static final float MAX_TILT_DEG = 3.5f;
+    private static final android.view.animation.DecelerateInterpolator EASE =
+            new android.view.animation.DecelerateInterpolator(1.8f);
+
+    private static int accentColor = SceneAccent.DEFAULT;
+    private static WeakReference<CardVH> focusedCard = new WeakReference<>(null);
+
+    /** Re-tints the focused card now; other cards pick the colour up on their next focus. */
+    public static void setAccent(int color) {
+        if (color == accentColor) return;
+        accentColor = color;
+        CardVH vh = focusedCard.get();
+        if (vh != null && vh.itemView.hasFocus()) vh.applyStroke(true);
     }
 
     private final List<AppRepository.AppItem> items = new ArrayList<>();
@@ -99,17 +121,9 @@ public class AppCardAdapter extends RecyclerView.Adapter<AppCardAdapter.CardVH> 
             return true;
         });
         holder.itemView.setOnFocusChangeListener((v, hasFocus) -> {
-            float scale = hasFocus ? 1.06f : 1.0f;
-            v.animate().cancel();
-            v.animate()
-                    .scaleX(scale)
-                    .scaleY(scale)
-                    .setDuration(110)
-                    .setInterpolator(new android.view.animation.DecelerateInterpolator(1.8f))
-                    .withLayer()
-                    .start();
-            v.setZ(hasFocus ? 10f : 0f);
+            holder.animateFocus(hasFocus);
             if (hasFocus) {
+                focusedCard = new WeakReference<>(holder);
                 listener.onAppFocused(item);
             }
         });
@@ -125,6 +139,11 @@ public class AppCardAdapter extends RecyclerView.Adapter<AppCardAdapter.CardVH> 
         final View iconWrap;
         final ImageView icon;
         final TextView label;
+        final View shine;
+        final GradientDrawable stroke = new GradientDrawable();
+        final SpringAnimation springX;
+        final SpringAnimation springY;
+        final float density;
 
         CardVH(@NonNull View itemView) {
             super(itemView);
@@ -132,6 +151,65 @@ public class AppCardAdapter extends RecyclerView.Adapter<AppCardAdapter.CardVH> 
             iconWrap = itemView.findViewById(R.id.card_icon_wrap);
             icon = itemView.findViewById(R.id.card_icon);
             label = itemView.findViewById(R.id.card_label);
+            shine = itemView.findViewById(R.id.card_shine);
+            density = itemView.getResources().getDisplayMetrics().density;
+
+            stroke.setCornerRadius(12f * density);
+            itemView.findViewById(R.id.card_stroke).setBackground(stroke);
+            applyStroke(false);
+
+            itemView.setCameraDistance(9000f * density);
+            springX = spring(DynamicAnimation.SCALE_X);
+            springY = spring(DynamicAnimation.SCALE_Y);
+        }
+
+        private SpringAnimation spring(DynamicAnimation.ViewProperty prop) {
+            SpringAnimation a = new SpringAnimation(itemView, prop, 1f);
+            a.getSpring().setStiffness(SpringForce.STIFFNESS_MEDIUM).setDampingRatio(0.72f);
+            return a;
+        }
+
+        void applyStroke(boolean focused) {
+            if (focused) {
+                stroke.setStroke(Math.round(2f * density), accentColor);
+            } else {
+                stroke.setStroke(Math.max(1, Math.round(density)), 0x26FFFFFF);
+            }
+        }
+
+        void animateFocus(boolean focused) {
+            float target = focused ? FOCUS_SCALE : 1f;
+            springX.animateToFinalPosition(target);
+            springY.animateToFinalPosition(target);
+            itemView.setZ(focused ? 10f : 0f);
+            applyStroke(focused);
+
+            itemView.animate().cancel();
+            itemView.animate().rotationY(focused ? tiltFor(itemView) : 0f)
+                    .setDuration(focused ? 260 : 160).setInterpolator(EASE).start();
+
+            shine.animate().cancel();
+            if (focused && itemView.getWidth() > 0) {
+                float w = itemView.getWidth();
+                shine.setTranslationX(-w);
+                shine.setVisibility(View.VISIBLE);
+                shine.animate().translationX(w).setStartDelay(80).setDuration(650)
+                        .setInterpolator(EASE)
+                        .withEndAction(() -> shine.setVisibility(View.INVISIBLE))
+                        .start();
+            } else {
+                shine.setVisibility(View.INVISIBLE);
+            }
+        }
+
+        /** Cards away from the centre turn slightly toward the viewer, like a curved cinema screen. */
+        private static float tiltFor(View v) {
+            int screenW = v.getResources().getDisplayMetrics().widthPixels;
+            int[] loc = new int[2];
+            v.getLocationOnScreen(loc);
+            float offset = (loc[0] + v.getWidth() / 2f - screenW / 2f) / (screenW / 2f);
+            offset = Math.max(-1f, Math.min(1f, offset));
+            return -offset * MAX_TILT_DEG;
         }
     }
 }
