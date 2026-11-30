@@ -1,5 +1,8 @@
 package com.dinesh.oglauncher;
 
+import android.animation.ObjectAnimator;
+import android.animation.PropertyValuesHolder;
+import android.animation.ValueAnimator;
 import android.content.Context;
 import android.graphics.Bitmap;
 import android.graphics.Matrix;
@@ -11,6 +14,7 @@ import android.util.AttributeSet;
 import android.view.Surface;
 import android.view.TextureView;
 import android.view.animation.DecelerateInterpolator;
+import android.view.animation.LinearInterpolator;
 import android.widget.FrameLayout;
 import android.widget.ImageView;
 
@@ -34,6 +38,10 @@ public class VideoBackdropView extends FrameLayout implements TextureView.Surfac
         void onVideoPlayingChanged(boolean playing);
     }
 
+    public interface AccentListener {
+        void onSceneAccent(int color);
+    }
+
     private final ImageView bgBack;
     private final ImageView bgFront;
     private final TextureView textureView;
@@ -47,6 +55,8 @@ public class VideoBackdropView extends FrameLayout implements TextureView.Surfac
     private File activeVideoFile;
     private Runnable pendingVideoStart;
     private VideoStateListener stateListener;
+    private AccentListener accentListener;
+    private ObjectAnimator kenBurns;
     private boolean active = true;
     private int sceneToken = 0;
 
@@ -79,6 +89,10 @@ public class VideoBackdropView extends FrameLayout implements TextureView.Surfac
         this.stateListener = listener;
     }
 
+    public void setAccentListener(@Nullable AccentListener listener) {
+        this.accentListener = listener;
+    }
+
     public void setScene(@Nullable File videoFile, @Nullable Bitmap preloadedPoster, @DrawableRes int fallbackRes) {
         final int token = ++sceneToken;
 
@@ -91,7 +105,14 @@ public class VideoBackdropView extends FrameLayout implements TextureView.Surfac
             bgFront.setImageResource(fallbackRes);
         }
         bgFront.setAlpha(0f);
-        bgFront.animate().alpha(1f).setDuration(240).setInterpolator(easeOut).start();
+        bgFront.animate().alpha(1f).setDuration(360).setInterpolator(easeOut).start();
+        bgBack.setScaleX(bgFront.getScaleX());
+        bgBack.setScaleY(bgFront.getScaleY());
+        startKenBurns();
+
+        if (accentListener != null) {
+            accentListener.onSceneAccent(SceneAccent.from(preloadedPoster));
+        }
 
         // 2. Cancel any queued video start from a tab we just passed through
         if (pendingVideoStart != null) {
@@ -100,6 +121,7 @@ public class VideoBackdropView extends FrameLayout implements TextureView.Surfac
         }
 
         if (videoFile != null && videoFile.equals(activeVideoFile) && textureView.getAlpha() > 0.5f) {
+            stopKenBurns();
             return;
         }
 
@@ -123,6 +145,7 @@ public class VideoBackdropView extends FrameLayout implements TextureView.Surfac
     public void resumeVideo() {
         active = true;
         final int token = ++sceneToken;
+        if (pendingVideoFile == null) startKenBurns();
         if (pendingVideoFile != null && surface != null) {
             File target = pendingVideoFile;
             pendingVideoStart = () -> {
@@ -137,6 +160,7 @@ public class VideoBackdropView extends FrameLayout implements TextureView.Surfac
     public void stopVideo() {
         active = false;
         sceneToken++;
+        stopKenBurns();
         if (pendingVideoStart != null) {
             mainHandler.removeCallbacks(pendingVideoStart);
             pendingVideoStart = null;
@@ -221,7 +245,35 @@ public class VideoBackdropView extends FrameLayout implements TextureView.Surfac
         }
     }
 
+    /** Slow drift on still backdrops so they feel alive; stopped whenever video covers them. */
+    private void startKenBurns() {
+        stopKenBurns();
+        bgFront.setScaleX(1f);
+        bgFront.setScaleY(1f);
+        if (!active) return;
+        kenBurns = ObjectAnimator.ofPropertyValuesHolder(bgFront,
+                PropertyValuesHolder.ofFloat(SCALE_X, 1f, 1.06f),
+                PropertyValuesHolder.ofFloat(SCALE_Y, 1f, 1.06f));
+        kenBurns.setDuration(22000);
+        kenBurns.setRepeatMode(ValueAnimator.REVERSE);
+        kenBurns.setRepeatCount(ValueAnimator.INFINITE);
+        kenBurns.setInterpolator(new LinearInterpolator());
+        kenBurns.start();
+    }
+
+    private void stopKenBurns() {
+        if (kenBurns != null) {
+            kenBurns.cancel();
+            kenBurns = null;
+        }
+    }
+
     private void notifyPlaying(boolean playing) {
+        if (playing) {
+            stopKenBurns();
+        } else if (active && kenBurns == null) {
+            startKenBurns();
+        }
         if (stateListener != null) {
             stateListener.onVideoPlayingChanged(playing);
         }
