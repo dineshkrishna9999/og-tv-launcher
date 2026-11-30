@@ -1,0 +1,14 @@
+<resources>
+    <color name="og_bg">#070609</color>
+    <color name="og_obsidian">#070609</color>
+    <color name="og_crimson">#E52236</color>
+    <color name="og_crimson_glow">#FFEB3346</color>
+    <color name="og_gold">#F3D08A</color>
+    <color name="og_text">#F7F4F2</color>
+    <color name="og_text_primary">#F7F4F2</color>
+    <color name="og_text_secondary">#B8D0D5E2</color>
+    <color name="og_text_muted">#80A3ACB9</color>
+    <color name="og_text_dim">#99E6E2E0</color>
+    <color name="og_card_bg">#CC11131A</color>
+    <color name="og_card_stroke">#2EFFFFFF</color>
+</resources>
