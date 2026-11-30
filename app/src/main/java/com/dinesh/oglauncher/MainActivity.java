@@ -70,6 +70,7 @@ public class MainActivity extends Activity implements AppCardAdapter.Listener {
     private TextView statusClock;
     private ImageButton btnAudio, btnInputs, btnSettings;
     private ImageView iconWifi;
+    private int sceneAccent = SceneAccent.DEFAULT;
 
     // Panels
     private View panelHome, panelCinema, panelApps;
@@ -270,14 +271,10 @@ public class MainActivity extends Activity implements AppCardAdapter.Listener {
         });
         attachFocusSound(btnInputs);
 
-        btnSettings.setOnClickListener(v -> {
-            audioEngine.playSelect();
-            try {
-                startActivity(new Intent(Settings.ACTION_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
-            } catch (Exception ignored) {
-            }
-        });
+        btnSettings.setOnClickListener(v -> openControlCenter(false));
         attachFocusSound(btnSettings);
+        iconWifi.setOnClickListener(v -> openControlCenter(true));
+        attachFocusSound(iconWifi);
     }
 
     private void setupTab(View tabView, int tabIndex) {
@@ -353,7 +350,13 @@ public class MainActivity extends Activity implements AppCardAdapter.Listener {
     }
 
     /** Tints focus stroke and tab underline with the dominant hue of the current backdrop. */
+    private void openControlCenter(boolean focusNetwork) {
+        audioEngine.playSelect();
+        ControlCenter.show(this, sceneAccent, audioEngine::playSelect, focusNetwork);
+    }
+
     private void applySceneAccent(int color) {
+        sceneAccent = color;
         AppCardAdapter.setAccent(color);
         int[] laser = {SceneAccent.withAlpha(color, 0), color, SceneAccent.withAlpha(color, 0)};
         for (View bar : new View[]{tabHomeBar, tabCinemaBar, tabAppsBar}) {
