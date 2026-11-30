@@ -34,9 +34,10 @@ Designed and verified on a **TCL Smart TV Pro (G09, Android 12, 2 GB RAM)** alon
   - Drop custom `640×360` app cards (`cards/<packageName>.jpg`), per-app dynamic hero backdrops (`heroes/<packageName>.mp4` or `.jpg`), tab loops (`home.mp4`, `cinema.mp4`/`dragon.mp4`), static posters (`home.jpg`, `katana.jpg`), and ambient background music (`bgm.mp3`) into app-scoped storage (`/sdcard/Android/data/com.dinesh.oglauncher/files/`).
   - Scoped-storage native on Android 12+ — survives reboots with zero permission loss.
 - **Long-Press App Options Modal**: Press and hold `OK` / `Select` on any card to Open, Pin/Unpin to Home Dock, open Android App Info, or hot-refresh custom artwork.
-- **On-Screen Control Center**: Select the top-bar Settings or Wi-Fi icon for network status, volume, storage, memory and system-settings shortcuts. On TCL G09, use these controls instead of remapping the remote's Settings key: accessibility key filtering breaks native held-volume repeats. No key helper or secure-settings grant is required.
+- **On-Screen Control Center**: Select the top-bar Settings or Wi-Fi icon for network status, volume, storage, memory and system-settings shortcuts.
+- **Optional Native Remote Settings + OG Home**: Keep Google TV enabled and turn on the event-only OG Home Redirect service. Home redirects to OG, while the remote Settings key opens Google's original dashboard. The service has no key-filtering or screen-content-reading capability and needs no secure-settings grant.
 - **Boot & Wake to Live TV / HDMI**: Automatically opens your configured Live TV / HDMI input app (`live_tv_package` in `strings.xml`) once per cold boot (`BOOT_COUNT`) and on wake from standby, while pressing **Home** always returns to OG Launcher.
-- **Offline & Private**: No `INTERNET` permission, no background services, no ads, no analytics.
+- **Offline & Private**: No `INTERNET` permission, ads or analytics. The optional Home redirect observes Google TV window changes only; it does not poll or intercept keys.
 
 ---
 
@@ -66,6 +67,21 @@ adb -s <tv-ip>:5555 shell cmd package set-home-activity com.dinesh.oglauncher/.M
 ```
 
 > **Safety tip:** Before disabling your stock Google TV / Android TV launcher, verify OG Launcher opens cleanly with the remote's **Home** button. Keep a fallback launcher installed or follow the safety rules in [docs/TCL-G09-DEBLOAT-NOTES.md](docs/TCL-G09-DEBLOAT-NOTES.md).
+
+### 4. Keep the Original Remote Settings Menu (Optional)
+
+On Google TV, disabling the stock launcher can also disable its remote Settings menu. To keep that menu and still land on OG when pressing Home:
+
+1. Keep `com.google.android.apps.tv.launcherx` enabled, or restore it with:
+   ```bash
+   adb -s <tv-ip>:5555 shell pm enable --user 0 com.google.android.apps.tv.launcherx
+   ```
+2. In TV Settings > Accessibility, enable **OG Home Redirect (no key filtering)**. Leave experimental key-remapping helpers off; do not disable accessibility features someone needs.
+3. Press Home, then the remote Settings button. Home should land on OG, while Settings opens Google's native dashboard. The on-screen OG Settings/Wi-Fi icons still open OG Control Center.
+
+Google remains Android's system Home handler in this mode, and its Home screen may flash briefly before OG appears. The observer redirects only Google's Home activities, not its dashboard, other apps or HDMI. It also performs one invisible window refresh near boot so it can detect Home if it appeared before the service started.
+
+Disable **OG Home Redirect** in Accessibility to return to Google Home. Force-stopping OG also disables the observer; open OG and re-enable the service in Accessibility if needed. No `WRITE_SECURE_SETTINGS` grant is required.
 
 ---
 
@@ -118,6 +134,8 @@ Then long-press any app card on the TV and choose **Refresh Custom Artwork** (no
 | `AppRepository.java` | Leanback + standard app discovery, curated dock priority, Pin/Unpin, Recent apps tracking |
 | `AppCardAdapter.java` | Hardware-clipped 12 dp rounded 16:9 cards with 110 ms GPU-layered focus scale |
 | `CategoryAdapter.java` | Glass sidebar category selector for `APPS` |
+| `StockHomeRedirectService.java` | Optional Google Home window observer; no key filtering or screen-content access |
+| `HomeProbeActivity.java` | Invisible, one-time boot window refresh for the Home observer |
 
 ---
 

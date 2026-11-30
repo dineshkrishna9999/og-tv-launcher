@@ -12,4 +12,6 @@
     <string name="cd_inputs">Inputs and Live TV</string>
     <string name="cd_settings">TV Settings</string>
     <string name="cd_network">Network</string>
+    <string name="home_redirect_label">OG Home Redirect (no key filtering)</string>
+    <string name="home_redirect_description">Opens OG when Google TV Home appears, while keeping the original remote Settings menu. Watches Google TV window changes only; does not filter keys or read screen contents. Keep Google TV enabled. Disable this service to return to Google Home.</string>
 </resources>
