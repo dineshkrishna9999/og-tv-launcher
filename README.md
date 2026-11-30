@@ -8,9 +8,17 @@ Designed and verified on a **TCL Smart TV Pro (G09, Android 12, 2 GB RAM)** alon
 
 ## Screenshots
 
-| Home | Cinema | Apps |
-|---|---|---|
-| ![Home](docs/screenshots/home.png) | ![Cinema](docs/screenshots/cinema.png) | ![Apps](docs/screenshots/apps.png) |
+### Home Screen (Custom Looping Backdrop + Dark-Noir App Cards)
+![OG TV Launcher Home](docs/screenshots/home.png)
+
+### Alternate Scene, Cinema, Apps & Long-Press Options
+| Alternate Home Scene (Hot-Swappable) | Cinema Tab (Streaming + Media Players) |
+|---|---|
+| ![Alternate Home](docs/screenshots/home-noir.png) | ![Cinema](docs/screenshots/cinema.png) |
+
+| Apps Library (Frosted Sidebar + 4-Col Grid) | Long-Press App Options Modal |
+|---|---|
+| ![Apps](docs/screenshots/apps.png) | ![Long Press Options](docs/screenshots/longpress-options.png) |
 
 ---
 
