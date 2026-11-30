@@ -34,6 +34,7 @@ Designed and verified on a **TCL Smart TV Pro (G09, Android 12, 2 GB RAM)** alon
   - Drop custom `640×360` app cards (`cards/<packageName>.jpg`), per-app dynamic hero backdrops (`heroes/<packageName>.mp4` or `.jpg`), tab loops (`home.mp4`, `cinema.mp4`/`dragon.mp4`), static posters (`home.jpg`, `katana.jpg`), and ambient background music (`bgm.mp3`) into app-scoped storage (`/sdcard/Android/data/com.dinesh.oglauncher/files/`).
   - Scoped-storage native on Android 12+ — survives reboots with zero permission loss.
 - **Long-Press App Options Modal**: Press and hold `OK` / `Select` on any card to Open, Pin/Unpin to Home Dock, open Android App Info, or hot-refresh custom artwork.
+- **On-Screen Control Center**: Select the top-bar Settings or Wi-Fi icon for network status, volume, storage, memory and system-settings shortcuts. On TCL G09, use these controls instead of remapping the remote's Settings key: accessibility key filtering breaks native held-volume repeats. No key helper or secure-settings grant is required.
 - **Boot & Wake to Live TV / HDMI**: Automatically opens your configured Live TV / HDMI input app (`live_tv_package` in `strings.xml`) once per cold boot (`BOOT_COUNT`) and on wake from standby, while pressing **Home** always returns to OG Launcher.
 - **Offline & Private**: No `INTERNET` permission, no background services, no ads, no analytics.
 

@@ -349,12 +349,12 @@ public class MainActivity extends Activity implements AppCardAdapter.Listener {
         }
     }
 
-    /** Tints focus stroke and tab underline with the dominant hue of the current backdrop. */
     private void openControlCenter(boolean focusNetwork) {
         audioEngine.playSelect();
         ControlCenter.show(this, sceneAccent, audioEngine::playSelect, focusNetwork);
     }
 
+    /** Tints focus stroke and tab underline with the dominant hue of the current backdrop. */
     private void applySceneAccent(int color) {
         sceneAccent = color;
         AppCardAdapter.setAccent(color);
