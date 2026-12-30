@@ -131,10 +131,10 @@ ffmpeg -y -i media/home.mp4 -frames:v 1 -q:v 3 media/home.jpg
 ./push-media.sh <tv-ip> ./media
 ```
 
+Then long-press any app card on the TV and choose **Refresh Custom Artwork** (no APK rebuild required).
+
 ### Build the OG Scenes
 `art/` has the original stills. `python3 build_media.py` turns them into looping videos, posters and app cards in `media/`. App logos are trademarks, so they are not in this repo. Put your own in `media/logos/`, or the cards show the app name.
-
-Then long-press any app card on the TV and choose **Refresh Custom Artwork** (no APK rebuild required).
 
 ---
 
