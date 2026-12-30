@@ -18,3 +18,10 @@ Thumbs.db
 # User-supplied personal media (push via push-media.sh; keep repo lightweight & copyright-clean)
 media/*
 !media/.gitkeep
+__pycache__/
+
+# Throwaway tests
+playground/
+
+# Settings for your own TV (see README)
+app/src/release/res/values/my-tv.xml

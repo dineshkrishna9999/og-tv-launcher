@@ -1,0 +1,8 @@
+<resources>
+    <!-- Gives each app its own TV speaker volume. Off by default: a level that suits one TV is loud on another. -->
+    <bool name="per_app_volume">false</bool>
+    <!-- 0 to 100, set each time OG comes to the front. Other apps start here the first time. -->
+    <integer name="og_volume">20</integer>
+    <!-- Set each time the Live TV app (live_tv_package) opens. -->
+    <integer name="live_tv_volume">20</integer>
+</resources>
