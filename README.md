@@ -1,24 +1,30 @@
+![OG TV Launcher: a cinematic home screen for your Android TV](docs/cover.jpg)
+
 # OG TV Launcher
 
-A minimalist, ad-free, 60 FPS cinematic Android TV / Google TV launcher built in plain Java (under 1 MB release APK, zero `INTERNET` permission, zero telemetry).
+A home screen for Android TV and Google TV. It shows your apps, the movies you were watching and your HDMI inputs, and nothing else. No ads, no suggestions, no tracking.
 
-Designed and verified on a **TCL Smart TV Pro (G09, Android 12, 2 GB RAM)** alongside [CleanYourTV](https://github.com/Gathin23/cleanyourtv).
+**Made for** people whose TV home screen is slow or full of ads. It is plain Java, under 1 MB, and has no `INTERNET` permission.
 
----
+Tested on a **TCL Smart TV Pro (G09, Android 12, 2 GB RAM)** together with [CleanYourTV](https://github.com/Gathin23/cleanyourtv).
+
+[Features](#features) · [Install](#quick-start) · [Use your own pictures](#customizing-backdrops-app-cards--music)
 
 ## Screenshots
 
-### Home Screen (Custom Looping Backdrop + Dark-Noir App Cards)
-![OG TV Launcher Home](docs/screenshots/home.png)
+All of these are from the real TV. The background changes with the app you select. The Continue Watching row is hidden here.
 
-### Alternate Scene, Cinema, Apps & Long-Press Options
-| Alternate Home Scene (Hot-Swappable) | Cinema Tab (Streaming + Media Players) |
+| Home | YouTube selected |
 |---|---|
-| ![Alternate Home](docs/screenshots/home-noir.png) | ![Cinema](docs/screenshots/cinema.png) |
+| ![Home with JioHotstar selected](docs/screenshots/home.jpg) | ![Home with YouTube selected](docs/screenshots/home-youtube.jpg) |
+| **Prime Video selected** | **Cinema** |
+| ![Home with Prime Video selected](docs/screenshots/home-prime.jpg) | ![Cinema tab with streaming apps and media players](docs/screenshots/cinema.jpg) |
+| **All apps** | **Control Center** |
+| ![Apps tab with categories](docs/screenshots/apps.jpg) | ![Control Center with volume, sleep timer and night mode](docs/screenshots/control-center.jpg) |
+| **Hold OK on an app** | **Screensaver** |
+| ![Options for one app](docs/screenshots/app-options.jpg) | ![Screensaver with a large clock](docs/screenshots/screensaver.jpg) |
 
-| Apps Library (Frosted Sidebar + 4-Col Grid) | Long-Press App Options Modal |
-|---|---|
-| ![Apps](docs/screenshots/apps.png) | ![Long Press Options](docs/screenshots/longpress-options.png) |
+The pictures on the app cards are added by you. See [Build the OG Scenes](#build-the-og-scenes).
 
 ---
 
@@ -174,5 +180,6 @@ See [docs/TCL-G09-DEBLOAT-NOTES.md](docs/TCL-G09-DEBLOAT-NOTES.md) for everythin
 - Debloating safety methodology and TCL G09 hardware notes informed by [Gathin23/cleanyourtv](https://github.com/Gathin23/cleanyourtv).
 - The scenes in `art/` were made with an AI image generator for this project.
 - The [Outfit](https://github.com/Outfitio/Outfit-Fonts) font is under the [SIL Open Font License](FONT-LICENSE-OFL.txt).
+- See also [Cheppandi](https://github.com/dineshkrishna9999/cheppandi), a Telugu voice helper for the TV.
 - App names and logos in the screenshots belong to their owners. This is a fan-made project, not connected to them.
 - Released under the [MIT License](LICENSE).
