@@ -4,13 +4,13 @@ from __future__ import annotations
 
 import math
 import os
-import random
 import struct
 import wave
 from pathlib import Path
 from PIL import Image, ImageDraw, ImageFilter, ImageFont
 
 PROJ = Path(__file__).resolve().parent
+ART = PROJ / "art"
 RES = PROJ / "app" / "src" / "main" / "res"
 DRAWABLE_NODPI = RES / "drawable-nodpi"
 MIPMAP = RES / "mipmap-xhdpi"
@@ -63,95 +63,34 @@ def radial_glow(img: Image.Image, cx: float, cy: float, radius: float, color: tu
     return Image.alpha_composite(img.convert("RGBA"), ov)
 
 
-def draw_harbour_cranes(img: Image.Image, seed: int, base_y: int) -> Image.Image:
-    rng = random.Random(seed)
-    w, h = img.size
-    layer = Image.new("RGBA", (w, h), (0, 0, 0, 0))
-    d = ImageDraw.Draw(layer)
-    # Distant buildings
-    x = 0
-    while x < w:
-        bw = rng.randint(45, 130)
-        bh = rng.randint(60, 210)
-        d.rectangle((x, base_y - bh, x + bw - 3, h), fill=(10, 9, 13, 240))
-        x += bw - 4
-    # Iconic harbour cranes on the right & left
-    for cx, ch, arm in [(int(w * 0.74), 290, 170), (int(w * 0.86), 340, -160), (int(w * 0.14), 240, 140)]:
-        top_y = base_y - ch
-        d.line((cx - 18, base_y, cx - 6, top_y), fill=(12, 10, 14, 255), width=6)
-        d.line((cx + 18, base_y, cx + 6, top_y), fill=(12, 10, 14, 255), width=6)
-        d.line((cx, top_y + 18, cx + arm, top_y - 34), fill=(14, 11, 15, 255), width=6)
-        d.line((cx, top_y, cx + arm, top_y - 34), fill=(210, 32, 48, 130), width=2)
-    return Image.alpha_composite(img.convert("RGBA"), layer)
-
-
-def left_and_bottom_scrim(img: Image.Image) -> Image.Image:
-    """Ensure left hero text and bottom dock always sit over rich dark contrast."""
-    w, h = img.size
-    h_scrim = Image.new("RGBA", (w, 1), (0, 0, 0, 0))
-    px = h_scrim.load()
-    for x in range(w):
-        t = x / max(1, w - 1)
-        a = int(210 * ((1.0 - t / 0.56) ** 1.5)) if t < 0.56 else 0
-        px[x, 0] = (7, 6, 9, a)
-    out = Image.alpha_composite(img.convert("RGBA"), h_scrim.resize((w, h), Image.Resampling.BILINEAR))
-
-    v_scrim = Image.new("RGBA", (1, h), (0, 0, 0, 0))
-    vpx = v_scrim.load()
-    for y in range(h):
-        t = y / max(1, h - 1)
-        a = 0
-        if t < 0.16:
-            a = int(175 * ((1.0 - t / 0.16) ** 1.4))
-        elif t > 0.64:
-            a = int(225 * (((t - 0.64) / 0.36) ** 1.4))
-        vpx[0, y] = (6, 5, 8, a)
-    return Image.alpha_composite(out, v_scrim.resize((w, h), Image.Resampling.BILINEAR))
-
-
-def katana_slash(img: Image.Image, p0: tuple[float, float], p1: tuple[float, float], col=(235, 32, 52), width=5) -> Image.Image:
-    w, h = img.size
-    glow = Image.new("RGBA", (w, h), (0, 0, 0, 0))
-    ImageDraw.Draw(glow).line((p0, p1), fill=(col[0], col[1], col[2], 210), width=width * 5)
-    glow = glow.filter(ImageFilter.GaussianBlur(radius=16))
-    core = Image.new("RGBA", (w, h), (0, 0, 0, 0))
-    ImageDraw.Draw(core).line((p0, p1), fill=(255, 245, 240, 235), width=width)
-    return Image.alpha_composite(Image.alpha_composite(img.convert("RGBA"), glow), core)
-
-
 def build_backgrounds() -> None:
+    """Built-in scenes, shown until the media folder on the TV is ready."""
     DRAWABLE_NODPI.mkdir(parents=True, exist_ok=True)
-    W, H = 1920, 1080
+    for name in ("home", "cinema", "apps"):
+        Image.open(ART / f"{name}.jpg").save(DRAWABLE_NODPI / f"bg_{name}.jpg", quality=88, optimize=True)
 
-    # 1. HOME: Stormy harbour + obsidian clouds + crimson horizon + dramatic right spotlight
-    bg = vertical_grad(W, H, [(0.0, (12, 13, 18)), (0.45, (28, 30, 38)), (0.72, (72, 18, 26)), (1.0, (7, 5, 8))])
-    bg = radial_glow(bg, W * 0.72, H * 0.42, 540, (130, 148, 168), alpha=125)
-    bg = radial_glow(bg, W * 0.68, H * 0.68, 520, (220, 28, 48), alpha=165)
-    bg = radial_glow(bg, W * 0.16, H * 0.32, 420, (200, 22, 44), alpha=110)
-    bg = draw_harbour_cranes(bg, seed=11, base_y=int(H * 0.80))
-    bg = left_and_bottom_scrim(bg)
-    bg.convert("RGB").save(DRAWABLE_NODPI / "bg_home.jpg", "JPEG", quality=90, optimize=True)
 
-    # 2. CINEMA: Warm bronze-crimson storm + gleaming katana blade
-    cbg = vertical_grad(W, H, [(0.0, (10, 9, 13)), (0.48, (38, 20, 18)), (0.78, (88, 22, 26)), (1.0, (6, 5, 8))])
-    cbg = radial_glow(cbg, W * 0.66, H * 0.36, 540, (220, 140, 72), alpha=145)
-    cbg = radial_glow(cbg, W * 0.42, H * 0.44, 480, (220, 24, 48), alpha=140)
-    cbg = katana_slash(cbg, (W * 0.34, H * 0.36), (W * 0.98, H * 0.28), col=(240, 185, 115), width=7)
-    cbg = katana_slash(cbg, (W * 0.36, H * 0.38), (W * 0.98, H * 0.30), col=(230, 28, 48), width=2)
-    cbg = draw_harbour_cranes(cbg, seed=22, base_y=int(H * 0.86))
-    cbg = left_and_bottom_scrim(cbg)
-    cbg.convert("RGB").save(DRAWABLE_NODPI / "bg_cinema.jpg", "JPEG", quality=90, optimize=True)
+def build_banner() -> None:
+    """Card that Google TV shows for this launcher."""
+    art = Image.open(ART / "home.jpg").convert("RGB").crop((620, 60, 1900, 780)).resize((640, 360), Image.Resampling.LANCZOS)
+    logo = Image.open(DRAWABLE_NODPI / "og_logo_large.png")
+    logo = logo.resize((250, round(logo.height * 250 / logo.width)), Image.Resampling.LANCZOS)
+    art.paste(logo, (20, 110), logo)
+    art.save(DRAWABLE_NODPI / "tv_banner.jpg", quality=90, optimize=True)
 
-    # 3. APPS: Giant crimson blood moon over harbour cranes
-    abg = vertical_grad(W, H, [(0.0, (8, 9, 14)), (0.48, (22, 24, 32)), (0.76, (68, 14, 24)), (1.0, (6, 5, 8))])
-    abg = radial_glow(abg, W * 0.66, H * 0.28, 520, (235, 32, 46), alpha=200)
-    moon = Image.new("RGBA", (W, H), (0, 0, 0, 0))
-    ImageDraw.Draw(moon).ellipse((W * 0.66 - 175, H * 0.28 - 175, W * 0.66 + 175, H * 0.28 + 175), fill=(218, 28, 42, 230))
-    moon = moon.filter(ImageFilter.GaussianBlur(radius=2))
-    abg = Image.alpha_composite(abg, moon)
-    abg = draw_harbour_cranes(abg, seed=33, base_y=int(H * 0.82))
-    abg = left_and_bottom_scrim(abg)
-    abg.convert("RGB").save(DRAWABLE_NODPI / "bg_apps.jpg", "JPEG", quality=90, optimize=True)
+
+def build_large_logo() -> None:
+    """Same OG mark as the top bar, large enough for the full-screen intro."""
+    size = (1000, 480)
+    font = load_font(FONT_IMPACT, 380)
+    glow = Image.new("RGBA", size, (235, 24, 42, 0))
+    ImageDraw.Draw(glow).text((500, 235), "OG.", font=font, fill=(235, 24, 42, 170), anchor="mm")
+    logo = glow.filter(ImageFilter.GaussianBlur(radius=30))
+    face = vertical_grad(*size, [(0.0, (255, 92, 92)), (0.45, (235, 34, 48)), (1.0, (140, 10, 24))]).convert("RGBA")
+    mask = Image.new("L", size, 0)
+    ImageDraw.Draw(mask).text((500, 235), "OG.", font=font, fill=255, anchor="mm")
+    logo.paste(face, (0, 0), mask)
+    logo.save(DRAWABLE_NODPI / "og_logo_large.png", optimize=True)
 
 
 def build_logo_and_icon() -> None:
@@ -212,9 +151,24 @@ def build_sfx() -> None:
         s2.append(val)
     write_wav(RAW / "sfx_select.wav", s2, sr)
 
+    # Power-on: one deep hit, then a blade shimmer that opens and fades (1.5 s)
+    s3 = []
+    for i in range(int(sr * 1.5)):
+        t = i / sr
+        sweep = 2 * math.pi * (46 * t + 58 * (1 - math.exp(-t * 9.0)) / 9.0)
+        hit = math.sin(sweep) * 0.62 * math.exp(-t * 3.4)
+        shimmer_env = min(1.0, t / 0.22) * math.exp(-max(0.0, t - 0.22) * 3.6)
+        shimmer = sum(math.sin(2 * math.pi * f * t + f) * a for f, a in
+                      ((587.3, 0.07), (880.0, 0.055), (1174.7, 0.04), (1760.0, 0.025), (2349.3, 0.012))) * shimmer_env
+        fade_out = min(1.0, (1.5 - t) / 0.15)
+        s3.append((hit + shimmer) * fade_out)
+    write_wav(RAW / "sfx_intro.wav", s3, sr)
+
 
 if __name__ == "__main__":
     build_backgrounds()
     build_logo_and_icon()
+    build_large_logo()
+    build_banner()
     build_sfx()
     print("Generated default OG Launcher backdrops, logo, icon, and SFX.")
