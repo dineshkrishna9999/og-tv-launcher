@@ -19,7 +19,9 @@ if ! command -v adb >/dev/null 2>&1; then
 fi
 
 adb connect "${TV_IP}:5555"
-adb -s "${TV_IP}:5555" shell "mkdir -p ${DEST_ROOT}/cards ${DEST_ROOT}/heroes"
+# ADB owns the folders it creates, and on the TCL G09 the launcher cannot open them without o+rx.
+# The leading 2 (setgid) keeps the storage group on new files; without it adb push fails.
+adb -s "${TV_IP}:5555" shell "mkdir -p ${DEST_ROOT}/cards ${DEST_ROOT}/heroes && chmod 2775 ${DEST_ROOT}/cards ${DEST_ROOT}/heroes"
 
 push_file() {
   local src="$1"
