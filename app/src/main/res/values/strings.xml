@@ -3,15 +3,28 @@
     <string name="tab_home">HOME</string>
     <string name="tab_cinema">CINEMA</string>
     <string name="tab_apps">APPS</string>
-    <string name="hero_subtitle">Live Cinema Console</string>
     <!-- Customize the Live TV / HDMI pill label and package for your TV brand -->
     <string name="cta_live_tv">▶  LIVE TV / HDMI</string>
     <string name="live_tv_package">com.tcl.tv</string>
-    <bool name="boot_to_live_tv">true</bool>
+    <!-- TV input that every power-on opens. Empty: stay on the last app. Set it in my-tv.xml (see README).
+         Needs the OG Home Redirect accessibility service. -->
+    <string name="power_on_input" translatable="false" />
+    <!-- Opens the last used input instead, without that service. Keep it off while power_on_input is set. -->
+    <bool name="boot_to_live_tv">false</bool>
     <string name="cd_audio">Toggle OG Background Music</string>
     <string name="cd_inputs">Inputs and Live TV</string>
     <string name="cd_settings">TV Settings</string>
     <string name="cd_network">Network</string>
     <string name="home_redirect_label">OG Home Redirect (no key filtering)</string>
-    <string name="home_redirect_description">Opens OG when Google TV Home appears, while keeping the original remote Settings menu. Watches Google TV window changes only; does not filter keys or read screen contents. Keep Google TV enabled. Disable this service to return to Google Home.</string>
+    <string name="home_redirect_description">Opens OG when Google TV Home appears, while keeping the original remote Settings menu. Also sets the volume for each app. Sees which app is in front; does not filter keys or read screen contents. Keep Google TV enabled. Disable this service to return to Google Home.</string>
+    <bool name="power_on_intro">true</bool>
+    <string name="dream_label">OG Screensaver</string>
+    <string name="continue_watching">CONTINUE WATCHING</string>
+    <string name="scene_number">Scene %1$d</string>
+    <string name="sleep_warning">The TV goes to standby in 1 minute</string>
+    <string name="cc_sleep">Sleep timer</string>
+    <string name="cc_night">Night mode</string>
+    <string name="cc_off">Off</string>
+    <string name="cc_minutes">%1$d min left</string>
+    <string name="cc_needs_service">Press OK to enable</string>
 </resources>

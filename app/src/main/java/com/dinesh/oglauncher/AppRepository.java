@@ -51,12 +51,14 @@ public class AppRepository {
     // Curated priority order for Dinesh's Signature Home Dock
     private static final List<String> DOCK_PRIORITY = Arrays.asList(
             "in.startv.hotstar",
+            "org.smarttube.stable",
             "com.google.android.youtube.tv",
             "com.netflix.ninja",
             "com.amazon.amazonvideo.livingroom",
             "com.google.android.youtube.tvmusic",
             "org.videolan.vlc",
             "org.courville.nova",
+            "com.mxtech.videoplayer.ad",
             "com.tcl.tv",
             "com.yablio.sendfilestotv"
     );
@@ -65,6 +67,7 @@ public class AppRepository {
             "in.startv.hotstar",
             "com.netflix.ninja",
             "com.amazon.amazonvideo.livingroom",
+            "org.smarttube.stable",
             "com.google.android.youtube.tv",
             "com.google.android.youtube.tvmusic",
             "com.sonyliv",

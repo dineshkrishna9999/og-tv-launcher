@@ -21,6 +21,7 @@
 
     <!-- Layer 4: Main Console UI -->
     <LinearLayout
+        android:id="@+id/console"
         android:layout_width="match_parent"
         android:layout_height="match_parent"
         android:clipChildren="false"
@@ -56,6 +57,7 @@
             <!-- TAB: HOME -->
             <LinearLayout
                 android:id="@+id/tab_home"
+                android:nextFocusLeft="@id/tab_home"
                 android:layout_width="wrap_content"
                 android:layout_height="42dp"
                 android:layout_marginEnd="10dp"
@@ -252,13 +254,16 @@
                         android:layout_width="0dp"
                         android:layout_height="wrap_content"
                         android:layout_weight="1"
-                        android:letterSpacing="0.04"
+                        android:ellipsize="end"
+                            android:includeFontPadding="false"
+                            android:letterSpacing="-0.01"
+                            android:maxLines="1"
                         android:shadowColor="#CC000000"
                         android:shadowDx="0"
                         android:shadowDy="2"
                         android:shadowRadius="8"
                         android:textColor="@color/og_text_primary"
-                        android:textSize="18sp"
+                        android:textSize="46sp"
                         android:textStyle="bold" />
 
                     <TextView
@@ -277,6 +282,28 @@
                         android:textSize="12sp"
                         android:textStyle="bold" />
                 </LinearLayout>
+
+                <!-- Continue watching: hidden until an app shares something -->
+                <TextView
+                    android:id="@+id/continue_label"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginBottom="6dp"
+                    android:letterSpacing="0.18"
+                    android:text="@string/continue_watching"
+                    android:textColor="@color/og_text_secondary"
+                    android:textSize="11sp"
+                    android:textStyle="bold"
+                    android:visibility="gone" />
+
+                <androidx.recyclerview.widget.RecyclerView
+                    android:id="@+id/continue_rv"
+                    android:layout_width="match_parent"
+                    android:layout_height="62dp"
+                    android:layout_marginBottom="10dp"
+                    android:clipChildren="false"
+                    android:clipToPadding="false"
+                    android:visibility="gone" />
 
                 <!-- Signature Dock RecyclerView -->
                 <androidx.recyclerview.widget.RecyclerView
@@ -408,11 +435,60 @@
                         android:layout_width="match_parent"
                         android:layout_height="0dp"
                         android:layout_weight="1"
-                        android:clipChildren="false"
+                        android:clipChildren="true"
                         android:clipToPadding="false"
-                        android:padding="6dp" />
+                        android:padding="8dp" />
                 </LinearLayout>
             </LinearLayout>
         </FrameLayout>
     </LinearLayout>
+
+    <!-- Layer 5: the pressed card grows into this full-screen scene -->
+    <FrameLayout
+        android:id="@+id/launch_overlay"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:background="@color/og_obsidian"
+        android:visibility="invisible">
+
+        <ImageView
+            android:id="@+id/launch_hero"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:contentDescription="@null"
+            android:scaleType="centerCrop" />
+
+        <ImageView
+            android:id="@+id/launch_card"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:contentDescription="@null"
+            android:scaleType="fitXY" />
+    </FrameLayout>
+
+    <!-- Layer 6: power-on logo -->
+    <FrameLayout
+        android:id="@+id/intro_overlay"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:background="@android:color/black"
+        android:visibility="gone">
+
+        <ImageView
+            android:id="@+id/intro_logo"
+            android:layout_width="380dp"
+            android:layout_height="200dp"
+            android:layout_gravity="center"
+            android:contentDescription="@string/app_name"
+            android:scaleType="fitCenter"
+            android:src="@drawable/og_logo_large" />
+
+        <View
+            android:id="@+id/intro_laser"
+            android:layout_width="420dp"
+            android:layout_height="2dp"
+            android:layout_gravity="center"
+            android:layout_marginTop="108dp"
+            android:background="@drawable/bg_crimson_laser" />
+    </FrameLayout>
 </FrameLayout>
