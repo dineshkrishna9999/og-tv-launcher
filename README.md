@@ -1,6 +1,6 @@
 # OG TV Launcher
 
-A minimalist, ad-free, 60 FPS cinematic Android TV / Google TV launcher built in plain Java (~340 KB release APK, zero `INTERNET` permission, zero telemetry).
+A minimalist, ad-free, 60 FPS cinematic Android TV / Google TV launcher built in plain Java (under 1 MB release APK, zero `INTERNET` permission, zero telemetry).
 
 Designed and verified on a **TCL Smart TV Pro (G09, Android 12, 2 GB RAM)** alongside [CleanYourTV](https://github.com/Gathin23/cleanyourtv).
 
@@ -36,8 +36,12 @@ Designed and verified on a **TCL Smart TV Pro (G09, Android 12, 2 GB RAM)** alon
 - **Long-Press App Options Modal**: Press and hold `OK` / `Select` on any card to Open, Pin/Unpin to Home Dock, open Android App Info, or hot-refresh custom artwork.
 - **On-Screen Control Center**: Select the top-bar Settings or Wi-Fi icon for network status, volume, storage, memory and system-settings shortcuts.
 - **Optional Native Remote Settings + OG Home**: Keep Google TV enabled and turn on the event-only OG Home Redirect service. Home redirects to OG, while the remote Settings key opens Google's original dashboard. The service has no key-filtering or screen-content-reading capability and needs no secure-settings grant.
-- **Boot & Wake to Live TV / HDMI**: Automatically opens your configured Live TV / HDMI input app (`live_tv_package` in `strings.xml`) once per cold boot (`BOOT_COUNT`) and on wake from standby, while pressing **Home** always returns to OG Launcher.
-- **Offline & Private**: No `INTERNET` permission, ads or analytics. The optional Home redirect observes Google TV window changes only; it does not poll or intercept keys.
+- **Power on to one input**: Every cold boot and every wake shows the OG intro, then opens the input named in `power_on_input`, whichever app or input was used last. Pressing **Home** always returns to OG Launcher. Off by default.
+- **A volume for each app**: OG and Live TV start at a set level. Every other app comes back at the level you left it. Louder is a short glide. Headphones and mute are left alone. Off by default (`per_app_volume`).
+- **Sleep Timer & Night Mode**: In the Control Center. Night mode puts a warm dark layer over every app, always or from 10 PM.
+- **Continue Watching**: A row on Home from Android's own Watch Next list. Only apps that share their progress appear.
+- **OG Screensaver**: Slow scenes with a large clock. It dims at night.
+- **Offline & Private**: No `INTERNET` permission, ads or analytics. The optional OG Home Redirect service sees which app is in front, for Home, volume and power-on. It does not read the screen or intercept keys.
 
 ---
 
@@ -48,14 +52,20 @@ Designed and verified on a **TCL Smart TV Pro (G09, Android 12, 2 GB RAM)** alon
 - **Android SDK** (Platform 34, Build-Tools 34.0.0)
 - **ADB** (`android-platform-tools`) and USB/Network debugging enabled on your TV
 
-### 2. Configure Your Live TV / HDMI Package (Optional)
-Edit `app/src/main/res/values/strings.xml`:
+### 2. Settings for Your TV (Optional)
+The defaults are in `app/src/main/res/values/strings.xml` and `volume.xml`. To change one, put it in `app/src/release/res/values/my-tv.xml`. Git ignores that file.
 
 ```xml
-<string name="cta_live_tv">▶  LIVE TV / HDMI</string>
-<string name="live_tv_package">com.tcl.tv</string>
-<bool name="boot_to_live_tv">true</bool>
+<resources>
+    <string name="live_tv_package">com.tcl.tv</string>
+    <string name="power_on_input" translatable="false">com.tcl.tvinput/.TvPassThroughService/HW16</string>
+    <bool name="per_app_volume">true</bool>
+    <integer name="og_volume">20</integer>
+    <integer name="live_tv_volume">60</integer>
+</resources>
 ```
+
+On the TCL G09, `HW15`, `HW16` and `HW17` are HDMI 1, 2 and 3. `adb shell dumpsys tv_input` lists the input ids of your TV. `boot_to_live_tv` opens the last used input instead of a fixed one. Power-on input, volume, sleep timer and night mode need the **OG Home Redirect** service from step 4.
 
 ### 3. Build & Install
 ```bash
@@ -65,6 +75,8 @@ adb connect <tv-ip>:5555
 adb -s <tv-ip>:5555 install -r app/build/outputs/apk/release/app-release.apk
 adb -s <tv-ip>:5555 shell cmd package set-home-activity com.dinesh.oglauncher/.MainActivity
 ```
+
+Or run `./install-tv.sh <tv-ip>`. It also pushes your media, allows the Continue Watching row and sets the OG screensaver.
 
 > **Safety tip:** Before disabling your stock Google TV / Android TV launcher, verify OG Launcher opens cleanly with the remote's **Home** button. Keep a fallback launcher installed or follow the safety rules in [docs/TCL-G09-DEBLOAT-NOTES.md](docs/TCL-G09-DEBLOAT-NOTES.md).
 
@@ -79,7 +91,7 @@ On Google TV, disabling the stock launcher can also disable its remote Settings 
 2. In TV Settings > Accessibility, enable **OG Home Redirect (no key filtering)**. Leave experimental key-remapping helpers off; do not disable accessibility features someone needs.
 3. Press Home, then the remote Settings button. Home should land on OG, while Settings opens Google's native dashboard. The on-screen OG Settings/Wi-Fi icons still open OG Control Center.
 
-Google remains Android's system Home handler in this mode, and its Home screen may flash briefly before OG appears. The observer redirects only Google's Home activities, not its dashboard, other apps or HDMI. It also performs one invisible window refresh near boot so it can detect Home if it appeared before the service started.
+Google remains Android's system Home handler in this mode, and its Home screen may flash briefly before OG appears. The observer redirects only Google's Home activities, not its dashboard, voice results, other apps or HDMI. It also performs one invisible window refresh near boot so it can detect Home if it appeared before the service started.
 
 Disable **OG Home Redirect** in Accessibility to return to Google Home. Force-stopping OG also disables the observer; open OG and re-enable the service in Accessibility if needed. No `WRITE_SECURE_SETTINGS` grant is required.
 
@@ -119,6 +131,9 @@ ffmpeg -y -i media/home.mp4 -frames:v 1 -q:v 3 media/home.jpg
 ./push-media.sh <tv-ip> ./media
 ```
 
+### Build the OG Scenes
+`art/` has the original stills. `python3 build_media.py` turns them into looping videos, posters and app cards in `media/`. App logos are trademarks, so they are not in this repo. Put your own in `media/logos/`, or the cards show the app name.
+
 Then long-press any app card on the TV and choose **Refresh Custom Artwork** (no APK rebuild required).
 
 ---
@@ -134,7 +149,12 @@ Then long-press any app card on the TV and choose **Refresh Custom Artwork** (no
 | `AppRepository.java` | Leanback + standard app discovery, curated dock priority, Pin/Unpin, Recent apps tracking |
 | `AppCardAdapter.java` | Hardware-clipped 12 dp rounded 16:9 cards with 110 ms GPU-layered focus scale |
 | `CategoryAdapter.java` | Glass sidebar category selector for `APPS` |
-| `StockHomeRedirectService.java` | Optional Google Home window observer; no key filtering or screen-content access |
+| `LaunchTransition.java`, `PowerOnIntro.java` | Card-to-app opening animation and the power-on logo |
+| `ContinueWatching.java`, `ContinueAdapter.java` | Reads and shows Android's Watch Next list |
+| `ControlCenter.java` | Slide-in panel: network, volume, sleep timer, night mode, storage and memory |
+| `OgDreamService.java` | Screensaver |
+| `StockHomeRedirectService.java` | Optional observer of the app in front; no key filtering or screen-content access. Hosts the four classes below |
+| `AppVolume.java`, `PowerOnWatcher.java`, `SleepTimer.java`, `NightShade.java` | Volume for each app, power-on input, standby timer, night layer |
 | `HomeProbeActivity.java` | Invisible, one-time boot window refresh for the Home observer |
 
 ---
@@ -152,4 +172,7 @@ See [docs/TCL-G09-DEBLOAT-NOTES.md](docs/TCL-G09-DEBLOAT-NOTES.md) for everythin
 ## Credits & License
 
 - Debloating safety methodology and TCL G09 hardware notes informed by [Gathin23/cleanyourtv](https://github.com/Gathin23/cleanyourtv).
+- The scenes in `art/` were made with an AI image generator for this project.
+- The [Outfit](https://github.com/Outfitio/Outfit-Fonts) font is under the [SIL Open Font License](FONT-LICENSE-OFL.txt).
+- App names and logos in the screenshots belong to their owners. This is a fan-made project, not connected to them.
 - Released under the [MIT License](LICENSE).
