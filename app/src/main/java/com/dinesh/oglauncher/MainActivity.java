@@ -1,11 +1,14 @@
 package com.dinesh.oglauncher;
 
 import android.app.Activity;
+import android.app.ActivityOptions;
 import android.app.Dialog;
+import android.content.ActivityNotFoundException;
 import android.content.BroadcastReceiver;
 import android.content.Context;
 import android.content.Intent;
 import android.content.IntentFilter;
+import android.graphics.Bitmap;
 import android.graphics.Color;
 import android.graphics.drawable.ColorDrawable;
 import android.net.ConnectivityManager;
@@ -17,7 +20,6 @@ import android.os.Looper;
 import android.provider.Settings;
 import android.view.KeyEvent;
 import android.view.View;
-import android.view.Window;
 import android.view.animation.DecelerateInterpolator;
 import android.widget.ImageButton;
 import android.widget.ImageView;
@@ -37,6 +39,8 @@ import java.util.ArrayList;
 import java.util.Date;
 import java.util.List;
 import java.util.Locale;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 
 /**
  * OG TV Launcher — Standalone Pawan Kalyan "They Call Him OG" Console for TCL Android TV.
@@ -47,6 +51,8 @@ public class MainActivity extends Activity implements AppCardAdapter.Listener {
 
     private static final String BOOT_PREFS = "og_boot_prefs";
     private static final String KEY_LAST_BOOT = "last_live_tv_boot";
+    private static final long HERO_DELAY_MS = 220;
+    private static final long OPEN_TIMEOUT_MS = 2500;
     private static final int TAB_HOME = 0;
     private static final int TAB_CINEMA = 1;
     private static final int TAB_APPS = 2;
@@ -62,6 +68,15 @@ public class MainActivity extends Activity implements AppCardAdapter.Listener {
     private final Handler heroHandler = new Handler(Looper.getMainLooper());
     private Runnable pendingHeroSwitch;
     private String activeHeroPkg = null;
+    private int sceneRequest = 0;
+
+    private LaunchTransition launchTransition;
+    private PowerOnIntro intro;
+    private boolean resumed;
+    private final ExecutorService loader = Executors.newSingleThreadExecutor();
+    private ContinueAdapter continueAdapter;
+    private RecyclerView continueRv;
+    private View continueLabel;
 
     // Top bar
     private View tabHome, tabCinema, tabApps;
@@ -117,9 +132,9 @@ public class MainActivity extends Activity implements AppCardAdapter.Listener {
             if (Intent.ACTION_SCREEN_OFF.equals(action)) {
                 wakeToLiveTv = true;
             } else if (Intent.ACTION_SCREEN_ON.equals(action) && wakeToLiveTv) {
-                wakeToLiveTv = false;
                 if (hasWindowFocus()) {
-                    launchLiveTvQuietly();
+                    wakeToLiveTv = false;
+                    startPowerOn();
                 }
             }
         }
@@ -170,6 +185,11 @@ public class MainActivity extends Activity implements AppCardAdapter.Listener {
 
     private void bindViews() {
         backdropView = findViewById(R.id.backdrop_view);
+        launchTransition = new LaunchTransition(findViewById(R.id.launch_overlay),
+                findViewById(R.id.launch_hero), findViewById(R.id.launch_card), findViewById(R.id.console));
+        intro = new PowerOnIntro(findViewById(R.id.intro_overlay));
+        continueRv = findViewById(R.id.continue_rv);
+        continueLabel = findViewById(R.id.continue_label);
 
         tabHome = findViewById(R.id.tab_home);
         tabCinema = findViewById(R.id.tab_cinema);
@@ -207,6 +227,24 @@ public class MainActivity extends Activity implements AppCardAdapter.Listener {
         homeDockRv.setItemViewCacheSize(12);
         homeDockRv.setItemAnimator(null);
         homeDockRv.setAdapter(homeDockAdapter);
+
+        continueAdapter = new ContinueAdapter(new ContinueAdapter.Listener() {
+            @Override
+            public void onEntryClick(ContinueWatching.Entry entry) {
+                openContinueEntry(entry);
+            }
+
+            @Override
+            public void onEntryFocused(ContinueWatching.Entry entry) {
+                audioEngine.playFocus();
+                setHeroTitle(entry.title);
+                showHeroFor(entry.packageName);
+            }
+        });
+        continueRv.setLayoutManager(new LinearLayoutManager(this, LinearLayoutManager.HORIZONTAL, false));
+        continueRv.setHasFixedSize(true);
+        continueRv.setItemAnimator(null);
+        continueRv.setAdapter(continueAdapter);
 
         cinemaStreamingAdapter = new AppCardAdapter(this, assetStore, false);
         cinemaStreamingRv.setLayoutManager(new LinearLayoutManager(this, LinearLayoutManager.HORIZONTAL, false));
@@ -287,6 +325,8 @@ public class MainActivity extends Activity implements AppCardAdapter.Listener {
                 audioEngine.playFocus();
                 if (currentTab != tabIndex) {
                     switchTab(tabIndex, false);
+                } else if (activeHeroPkg != null) {
+                    applyBackdropForCurrentTab();
                 }
             }
         });
@@ -378,15 +418,34 @@ public class MainActivity extends Activity implements AppCardAdapter.Listener {
             customSceneIndex = (customSceneIndex + 1) % 3;
             int[] builtIns = {R.drawable.bg_home, R.drawable.bg_cinema, R.drawable.bg_apps};
             String[] names = {"OG Storm Noir", "OG Crimson Dragon", "OG Midnight Steel"};
-            backdropView.setScene(null, null, builtIns[customSceneIndex]);
-            heroSubtitle.setText(names[customSceneIndex]);
+            showScene(null, null, builtIns[customSceneIndex]);
+            setHeroTitle(names[customSceneIndex]);
             return;
         }
         customSceneIndex = (customSceneIndex + 1) % scenes.size();
         File next = scenes.get(customSceneIndex);
         String base = next.getName().replace(".mp4", "");
-        backdropView.setScene(next, assetStore.getCachedBackdrop(assetStore.getTabImage(base)), R.drawable.bg_home);
-        heroSubtitle.setText("Live Scene  •  " + base.toUpperCase(Locale.US));
+        showScene(next, assetStore.getTabImage(base), R.drawable.bg_home);
+        setHeroTitle(getString(R.string.scene_number, customSceneIndex + 1));
+    }
+
+    /** Swaps the scene once its poster is decoded. A newer request always wins. */
+    private void showScene(@Nullable File video, @Nullable File image, @DrawableRes int fallback) {
+        int request = ++sceneRequest;
+        assetStore.loadBackdrop(image, poster -> {
+            if (request == sceneRequest) backdropView.setScene(video, poster, fallback);
+        });
+    }
+
+    private void setHeroTitle(String title) {
+        if (title.contentEquals(heroSubtitle.getText())) return;
+        float rise = 10f * getResources().getDisplayMetrics().density;
+        heroSubtitle.animate().cancel();
+        heroSubtitle.setText(title);
+        heroSubtitle.setAlpha(0f);
+        heroSubtitle.setTranslationY(rise);
+        heroSubtitle.animate().alpha(1f).translationY(0f).setDuration(240)
+                .setInterpolator(new DecelerateInterpolator(2f)).start();
     }
 
     private void applyBackdropForCurrentTab() {
@@ -399,18 +458,18 @@ public class MainActivity extends Activity implements AppCardAdapter.Listener {
                     ? scenes.get(customSceneIndex % scenes.size())
                     : assetStore.getTabVideo("home");
             File img = assetStore.getTabImage(vid != null ? vid.getName().replace(".mp4", "") : "home");
-            backdropView.setScene(vid, assetStore.getCachedBackdrop(img), R.drawable.bg_home);
+            showScene(vid, img, R.drawable.bg_home);
         } else if (currentTab == TAB_CINEMA) {
             File vid = assetStore.getTabVideo("cinema");
             if (vid == null) vid = assetStore.getTabVideo("dragon");
             File img = assetStore.getTabImage("cinema");
             if (img == null) img = assetStore.getTabImage("dragon");
-            backdropView.setScene(vid, assetStore.getCachedBackdrop(img), R.drawable.bg_cinema);
+            showScene(vid, img, R.drawable.bg_cinema);
         } else {
             // APPS tab stays pure static image (zero video decoder overhead while scrolling 24+ apps)
             File img = assetStore.getTabImage("apps");
             if (img == null) img = assetStore.getTabImage("katana");
-            backdropView.setScene(null, assetStore.getCachedBackdrop(img), R.drawable.bg_apps);
+            showScene(null, img, R.drawable.bg_apps);
         }
     }
 
@@ -484,24 +543,78 @@ public class MainActivity extends Activity implements AppCardAdapter.Listener {
         }
     }
 
-    private void launchPackage(@NonNull String pkg) {
+    private void refreshContinueWatching() {
+        loader.execute(() -> {
+            List<ContinueWatching.Entry> entries = ContinueWatching.load(this);
+            runOnUiThread(() -> {
+                // Rebinding while the person is on this row would drop the focus.
+                if (isDestroyed() || continueRv.hasFocus()) return;
+                continueAdapter.submit(entries);
+                int visibility = entries.isEmpty() ? View.GONE : View.VISIBLE;
+                continueRv.setVisibility(visibility);
+                continueLabel.setVisibility(visibility);
+            });
+        });
+    }
+
+    private void openContinueEntry(ContinueWatching.Entry entry) {
+        audioEngine.playSelect();
+        try {
+            startActivity(entry.intent);
+            appRepo.recordLaunch(entry.packageName);
+        } catch (ActivityNotFoundException | SecurityException e) {
+            launchPackage(entry.packageName);
+        }
+    }
+
+    private boolean launchPackage(@NonNull String pkg) {
+        return launchPackage(pkg, null);
+    }
+
+    private boolean launchPackage(@NonNull String pkg, @Nullable Bundle options) {
         Intent intent = appRepo.getLaunchIntent(pkg);
         if (intent == null) {
             Toast.makeText(this, "App not installed: " + pkg, Toast.LENGTH_SHORT).show();
-            return;
+            return false;
         }
         try {
             appRepo.recordLaunch(pkg);
-            startActivity(intent);
+            startActivity(intent, options);
+            return true;
         } catch (Exception e) {
             Toast.makeText(this, "Unable to open " + pkg, Toast.LENGTH_SHORT).show();
+            return false;
         }
     }
 
     @Override
-    public void onAppClick(AppRepository.AppItem item) {
+    public void onAppClick(AppRepository.AppItem item, View card) {
+        if (launchTransition.isActive()) return;
         audioEngine.playSelect();
-        launchPackage(item.packageName);
+        // Free the video decoder now, so the app that opens can take it straight away.
+        backdropView.stopVideo();
+        File image = assetStore.getAppHeroImage(item.packageName);
+        assetStore.loadBackdrop(image, hero -> openWithTransition(item.packageName, card, hero));
+    }
+
+    private void openWithTransition(String pkg, View card, @Nullable Bitmap hero) {
+        if (!resumed || !card.isAttachedToWindow() || launchTransition.isActive()) return;
+        launchTransition.open(card, hero, () -> {
+            Bundle fade = ActivityOptions.makeCustomAnimation(this, R.anim.fade_in, R.anim.hold).toBundle();
+            if (!launchPackage(pkg, fade)) {
+                closeTransition();
+                return;
+            }
+            // An app that fails to appear must not leave the person on a full-screen picture.
+            heroHandler.postDelayed(() -> {
+                if (resumed && launchTransition.isActive()) closeTransition();
+            }, OPEN_TIMEOUT_MS);
+        });
+    }
+
+    private void closeTransition() {
+        launchTransition.close();
+        backdropView.resumeVideo();
     }
 
     @Override
@@ -511,8 +624,7 @@ public class MainActivity extends Activity implements AppCardAdapter.Listener {
     }
 
     private void showAppOptionsDialog(AppRepository.AppItem item) {
-        Dialog dialog = new Dialog(this);
-        dialog.requestWindowFeature(Window.FEATURE_NO_TITLE);
+        Dialog dialog = new Dialog(this, R.style.OgDialog);
         dialog.setContentView(R.layout.dialog_app_options);
         if (dialog.getWindow() != null) {
             dialog.getWindow().setBackgroundDrawable(new ColorDrawable(Color.TRANSPARENT));
@@ -570,21 +682,37 @@ public class MainActivity extends Activity implements AppCardAdapter.Listener {
     public void onAppFocused(AppRepository.AppItem item) {
         audioEngine.playFocus();
         if (currentTab == TAB_HOME) {
-            heroSubtitle.setText(item.label);
+            setHeroTitle(item.label);
         }
+        showHeroFor(item.packageName);
+    }
+
+    private void showHeroFor(String pkg) {
         // Debounced per-app dynamic hero switch (zero lag during rapid D-pad scrolling)
         if (pendingHeroSwitch != null) heroHandler.removeCallbacks(pendingHeroSwitch);
         pendingHeroSwitch = () -> {
-            File appHeroVid = assetStore.getAppHeroVideo(item.packageName);
-            File appHeroImg = assetStore.getAppHeroImage(item.packageName);
+            File appHeroVid = assetStore.getAppHeroVideo(pkg);
+            File appHeroImg = assetStore.getAppHeroImage(pkg);
             if (appHeroVid != null || appHeroImg != null) {
-                activeHeroPkg = item.packageName;
-                backdropView.setScene(appHeroVid, assetStore.getCachedBackdrop(appHeroImg), R.drawable.bg_home);
+                if (pkg.equals(activeHeroPkg)) return;
+                activeHeroPkg = pkg;
+                showScene(appHeroVid, appHeroImg, R.drawable.bg_home);
             } else if (activeHeroPkg != null) {
                 applyBackdropForCurrentTab();
             }
         };
-        heroHandler.postDelayed(pendingHeroSwitch, 220);
+        heroHandler.postDelayed(pendingHeroSwitch, HERO_DELAY_MS);
+    }
+
+    @Override
+    public boolean dispatchKeyEvent(KeyEvent event) {
+        if (intro.isRunning()) {
+            if (event.getAction() == KeyEvent.ACTION_DOWN) intro.finish();
+            return true;
+        }
+        // The console is invisible while an app opens, so keys must not move focus behind the picture.
+        if (launchTransition.isActive() && event.getKeyCode() != KeyEvent.KEYCODE_BACK) return true;
+        return super.dispatchKeyEvent(event);
     }
 
     @Override
@@ -603,14 +731,27 @@ public class MainActivity extends Activity implements AppCardAdapter.Listener {
         return super.onKeyDown(keyCode, event);
     }
 
-    private boolean openLiveTvAfterBoot() {
-        if (!bootToLiveTv || liveTvPackage.isEmpty()) return false;
+    /** True once per boot. */
+    private boolean isFirstResumeAfterBoot() {
         int boot = Settings.Global.getInt(getContentResolver(), Settings.Global.BOOT_COUNT, -1);
         if (boot < 0) return false;
         android.content.SharedPreferences prefs = getSharedPreferences(BOOT_PREFS, MODE_PRIVATE);
         if (prefs.getInt(KEY_LAST_BOOT, -1) == boot) return false;
-        if (!prefs.edit().putInt(KEY_LAST_BOOT, boot).commit()) return false;
-        return launchLiveTvQuietly();
+        return prefs.edit().putInt(KEY_LAST_BOOT, boot).commit();
+    }
+
+    /** Boot and wake follow one path: the OG intro, then Live TV, or Home when Live TV cannot open. */
+    private void startPowerOn() {
+        if (intro.isRunning()) return;
+        Runnable next = () -> {
+            if (resumed && !(bootToLiveTv && launchLiveTvQuietly())) resumeConsole();
+        };
+        if (getResources().getBoolean(R.bool.power_on_intro)) {
+            audioEngine.playIntro();
+            intro.play(next);
+        } else {
+            next.run();
+        }
     }
 
     private boolean launchLiveTvQuietly() {
@@ -628,15 +769,20 @@ public class MainActivity extends Activity implements AppCardAdapter.Listener {
     @Override
     protected void onResume() {
         super.onResume();
-        if (openLiveTvAfterBoot()) {
-            return;
+        resumed = true;
+        if (intro.isRunning()) return;
+        boolean powerOn = isFirstResumeAfterBoot() || wakeToLiveTv;
+        wakeToLiveTv = false;
+        if (powerOn) {
+            launchTransition.clear();
+            startPowerOn();
+        } else {
+            launchTransition.close();
+            resumeConsole();
         }
-        if (wakeToLiveTv) {
-            wakeToLiveTv = false;
-            if (launchLiveTvQuietly()) {
-                return;
-            }
-        }
+    }
+
+    private void resumeConsole() {
         // Self-heal if external storage wasn't mounted yet during early cold boot
         if (!assetStore.hasAnyCustomAssets()) {
             assetStore.rescan();
@@ -650,6 +796,7 @@ public class MainActivity extends Activity implements AppCardAdapter.Listener {
         clockHandler.removeCallbacks(clockTicker);
         clockHandler.postDelayed(clockTicker, 15_000);
         backdropView.resumeVideo();
+        refreshContinueWatching();
         audioEngine.onResume();
         if (categories.size() >= 5) {
             categories.get(4).count = appRepo.getRecentApps().size();
@@ -660,6 +807,8 @@ public class MainActivity extends Activity implements AppCardAdapter.Listener {
     @Override
     protected void onPause() {
         super.onPause();
+        resumed = false;
+        intro.abort();
         clockHandler.removeCallbacks(clockTicker);
         if (pendingHeroSwitch != null) heroHandler.removeCallbacks(pendingHeroSwitch);
         backdropView.stopVideo();
@@ -667,8 +816,16 @@ public class MainActivity extends Activity implements AppCardAdapter.Listener {
     }
 
     @Override
+    public void onTrimMemory(int level) {
+        super.onTrimMemory(level);
+        if (level >= TRIM_MEMORY_UI_HIDDEN) assetStore.trimForBackground();
+    }
+
+    @Override
     protected void onDestroy() {
         super.onDestroy();
+        loader.shutdownNow();
+        assetStore.release();
         try {
             unregisterReceiver(packageReceiver);
         } catch (Exception ignored) {

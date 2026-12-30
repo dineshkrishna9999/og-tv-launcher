@@ -25,6 +25,9 @@ public class OgAudioEngine {
     private final SoundPool soundPool;
     private final int sfxFocus;
     private final int sfxSelect;
+    private final int sfxIntro;
+    private boolean introLoaded;
+    private boolean introWaiting;
 
     private MediaPlayer bgmPlayer;
     private boolean muted;
@@ -43,8 +46,24 @@ public class OgAudioEngine {
                 .setMaxStreams(3)
                 .setAudioAttributes(attrs)
                 .build();
+        // The intro starts right after a cold boot, often before its sound has finished loading.
+        soundPool.setOnLoadCompleteListener((pool, id, status) -> onSoundLoaded(id, status));
         sfxFocus = soundPool.load(this.context, R.raw.sfx_focus, 1);
         sfxSelect = soundPool.load(this.context, R.raw.sfx_select, 1);
+        sfxIntro = soundPool.load(this.context, R.raw.sfx_intro, 1);
+    }
+
+    private void onSoundLoaded(int id, int status) {
+        if (id != sfxIntro || status != 0) return;
+        introLoaded = true;
+        if (introWaiting) playIntro();
+    }
+
+    public void playIntro() {
+        introWaiting = !introLoaded;
+        if (introLoaded && !muted) {
+            soundPool.play(sfxIntro, 0.6f, 0.6f, 1, 0, 1.0f);
+        }
     }
 
     public boolean isMuted() {

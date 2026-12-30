@@ -3,6 +3,8 @@ package com.dinesh.oglauncher;
 import android.content.Context;
 import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
+import android.os.Handler;
+import android.os.Looper;
 import android.util.LruCache;
 
 import androidx.annotation.NonNull;
@@ -10,9 +12,12 @@ import androidx.annotation.Nullable;
 
 import java.io.File;
 import java.util.ArrayList;
-import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.function.Consumer;
 
 /**
  * Discovers, caches, and hot-reloads custom OG assets from app-specific external storage
@@ -28,12 +33,20 @@ public class OgAssetStore {
 
     private static final String[] IMAGE_EXTS = {".jpg", ".jpeg", ".png", ".webp"};
 
+    private static final int CARD_CACHE_KB = 12 * 1024;
+    /** Room for four 1080p ARGB_8888 posters. RGB_565 is smaller but shows bands in dark skies. */
+    private static final int BACKDROP_CACHE_KB = 34 * 1024;
+    private static final int ONE_BACKDROP_KB = 9 * 1024;
+
+    private final Handler mainHandler = new Handler(Looper.getMainLooper());
+    private final ExecutorService decodeExec = Executors.newSingleThreadExecutor();
     private final List<File> rootDirs = new ArrayList<>();
     private final LruCache<String, Bitmap> cardCache;
     private final LruCache<String, Bitmap> backdropCache;
-    private final Map<String, File> cardIndex = new HashMap<>();
-    private final Map<String, File> heroVideoIndex = new HashMap<>();
-    private final Map<String, File> heroImageIndex = new HashMap<>();
+    // The decode thread reads these while a refresh on the UI thread fills them again.
+    private final Map<String, File> cardIndex = new ConcurrentHashMap<>();
+    private final Map<String, File> heroVideoIndex = new ConcurrentHashMap<>();
+    private final Map<String, File> heroImageIndex = new ConcurrentHashMap<>();
     private final List<File> homeScenes = new ArrayList<>();
 
     public OgAssetStore(@NonNull Context context) {
@@ -43,14 +56,13 @@ public class OgAssetStore {
         }
         rootDirs.add(LEGACY_DIR);
 
-        // 10 MB LRU cache for 640x360 cards + 14 MB for 1280x720 tab/hero posters (RGB_565)
-        cardCache = new LruCache<String, Bitmap>(10 * 1024) {
+        cardCache = new LruCache<String, Bitmap>(CARD_CACHE_KB) {
             @Override
             protected int sizeOf(@NonNull String key, @NonNull Bitmap value) {
                 return value.getByteCount() / 1024;
             }
         };
-        backdropCache = new LruCache<String, Bitmap>(14 * 1024) {
+        backdropCache = new LruCache<String, Bitmap>(BACKDROP_CACHE_KB) {
             @Override
             protected int sizeOf(@NonNull String key, @NonNull Bitmap value) {
                 return value.getByteCount() / 1024;
@@ -98,8 +110,8 @@ public class OgAssetStore {
 
     /** Pre-warms tab posters and custom cards off the UI thread for instant 60 FPS switching. */
     public void preloadAllAsync(@Nullable Runnable onDone) {
-        new Thread(() -> {
-            String[] tabs = {"home", "dragon", "katana", "cinema", "apps"};
+        decodeExec.execute(() -> {
+            String[] tabs = {"home", "cinema", "apps"};
             for (String t : tabs) {
                 File img = getTabImage(t);
                 if (img != null) getCachedBackdrop(img);
@@ -108,7 +120,41 @@ public class OgAssetStore {
                 getCustomCard(pkg);
             }
             if (onDone != null) onDone.run();
-        }, "og-asset-preload").start();
+        });
+    }
+
+    /** Hands over the poster on the UI thread: at once when cached, otherwise after a background decode. */
+    public void loadBackdrop(@Nullable File file, @NonNull Consumer<Bitmap> onReady) {
+        Bitmap cached = file == null ? null : backdropCache.get(file.getAbsolutePath());
+        if (file == null || cached != null) {
+            onReady.accept(cached);
+            return;
+        }
+        decodeExec.execute(() -> {
+            Bitmap decoded = getCachedBackdrop(file);
+            mainHandler.post(() -> onReady.accept(decoded));
+        });
+    }
+
+    /** Keeps only the newest poster while another app is in front, because the TV has 2 GB of RAM. */
+    public void trimForBackground() {
+        backdropCache.trimToSize(ONE_BACKDROP_KB);
+    }
+
+    public void release() {
+        decodeExec.shutdownNow();
+        mainHandler.removeCallbacksAndMessages(null);
+    }
+
+    /** Every full-screen scene, for the screensaver. */
+    @NonNull
+    public List<File> getAllScenes() {
+        List<File> scenes = new ArrayList<>(heroImageIndex.values());
+        for (String tab : new String[]{"home", "dragon", "katana", "cinema"}) {
+            File image = getTabImage(tab);
+            if (image != null) scenes.add(image);
+        }
+        return scenes;
     }
 
     @Nullable
@@ -118,7 +164,7 @@ public class OgAssetStore {
         Bitmap cached = backdropCache.get(key);
         if (cached != null && !cached.isRecycled()) return cached;
 
-        Bitmap bmp = decodeSampled(file, 1280, 720);
+        Bitmap bmp = decodeSampled(file, 1920, 1080, Bitmap.Config.ARGB_8888);
         if (bmp != null) {
             backdropCache.put(key, bmp);
         }
@@ -163,7 +209,7 @@ public class OgAssetStore {
         File file = cardIndex.get(packageName);
         if (file == null || !isReadableFile(file, 512)) return null;
 
-        Bitmap bmp = decodeSampled(file, 640, 360);
+        Bitmap bmp = decodeSampled(file, 640, 360, Bitmap.Config.ARGB_8888);
         if (bmp != null) {
             cardCache.put(packageName, bmp);
         }
@@ -205,7 +251,7 @@ public class OgAssetStore {
     }
 
     @Nullable
-    private Bitmap decodeSampled(File file, int reqW, int reqH) {
+    private Bitmap decodeSampled(File file, int reqW, int reqH, Bitmap.Config config) {
         try {
             BitmapFactory.Options opts = new BitmapFactory.Options();
             opts.inJustDecodeBounds = true;
@@ -216,7 +262,7 @@ public class OgAssetStore {
             }
             opts.inJustDecodeBounds = false;
             opts.inSampleSize = sample;
-            opts.inPreferredConfig = Bitmap.Config.RGB_565;
+            opts.inPreferredConfig = config;
             return BitmapFactory.decodeFile(file.getAbsolutePath(), opts);
         } catch (Exception e) {
             return null;

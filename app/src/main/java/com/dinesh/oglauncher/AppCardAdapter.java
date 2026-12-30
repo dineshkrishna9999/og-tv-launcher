@@ -31,7 +31,7 @@ import java.util.List;
 public class AppCardAdapter extends RecyclerView.Adapter<AppCardAdapter.CardVH> {
 
     public interface Listener {
-        void onAppClick(AppRepository.AppItem item);
+        void onAppClick(AppRepository.AppItem item, View card);
         void onAppLongClick(AppRepository.AppItem item);
         void onAppFocused(AppRepository.AppItem item);
     }
@@ -115,7 +115,7 @@ public class AppCardAdapter extends RecyclerView.Adapter<AppCardAdapter.CardVH> 
             holder.label.setText(item.label);
         }
 
-        holder.itemView.setOnClickListener(v -> listener.onAppClick(item));
+        holder.itemView.setOnClickListener(v -> listener.onAppClick(item, v));
         holder.itemView.setOnLongClickListener(v -> {
             listener.onAppLongClick(item);
             return true;
