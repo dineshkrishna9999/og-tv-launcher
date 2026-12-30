@@ -57,6 +57,7 @@ final class ControlCenter {
     private final SimpleDateFormat clockFmt = new SimpleDateFormat("h:mm", Locale.getDefault());
     private final SimpleDateFormat dateFmt = new SimpleDateFormat("EEEE, d MMMM", Locale.getDefault());
 
+    private final TextView sleepValue, nightValue;
     private final TextView clock, date, netTitle, netDetail, volValue, storageValue, memoryValue;
     private final ProgressBar volBar, storageBar, memoryBar;
     private final ViewGroup bars;
@@ -81,8 +82,7 @@ final class ControlCenter {
         this.density = ctx.getResources().getDisplayMetrics().density;
         this.audio = (AudioManager) ctx.getSystemService(Context.AUDIO_SERVICE);
 
-        dialog = new Dialog(ctx);
-        dialog.requestWindowFeature(Window.FEATURE_NO_TITLE);
+        dialog = new Dialog(ctx, R.style.OgDialog);
         dialog.setContentView(R.layout.dialog_control_center);
         Window w = dialog.getWindow();
         if (w != null) {
@@ -97,6 +97,8 @@ final class ControlCenter {
         date = dialog.findViewById(R.id.cc_date);
         netTitle = dialog.findViewById(R.id.cc_net_title);
         netDetail = dialog.findViewById(R.id.cc_net_detail);
+        sleepValue = dialog.findViewById(R.id.cc_sleep_value);
+        nightValue = dialog.findViewById(R.id.cc_night_value);
         volValue = dialog.findViewById(R.id.cc_vol_value);
         storageValue = dialog.findViewById(R.id.cc_storage_value);
         memoryValue = dialog.findViewById(R.id.cc_memory_value);
@@ -114,7 +116,7 @@ final class ControlCenter {
             pb.setMax(100);
         }
 
-        for (int id : new int[]{R.id.cc_network, R.id.cc_volume, R.id.cc_go_wifi,
+        for (int id : new int[]{R.id.cc_network, R.id.cc_volume, R.id.cc_sleep, R.id.cc_night, R.id.cc_go_wifi,
                 R.id.cc_go_bt, R.id.cc_go_display, R.id.cc_go_all}) {
             dialog.findViewById(id).setBackground(tileBackground());
         }
@@ -158,12 +160,45 @@ final class ControlCenter {
             refreshVolume();
         });
 
+        wireStepper(R.id.cc_sleep, (service, by) -> service.sleepTimer().step(by));
+        wireStepper(R.id.cc_night, (service, by) ->
+                service.nightShade().setMode(NightShade.savedMode(ctx).step(by)));
+
         dialog.findViewById(R.id.cc_go_wifi).setOnClickListener(v -> openSettings(Settings.ACTION_WIFI_SETTINGS));
         dialog.findViewById(R.id.cc_go_bt).setOnClickListener(v -> openSettings(Settings.ACTION_BLUETOOTH_SETTINGS));
         dialog.findViewById(R.id.cc_go_display).setOnClickListener(v -> openSettings(Settings.ACTION_DISPLAY_SETTINGS));
         dialog.findViewById(R.id.cc_go_all).setOnClickListener(v -> openSettings(Settings.ACTION_SETTINGS));
 
         dialog.setOnDismissListener(d -> handler.removeCallbacks(ticker));
+    }
+
+    private interface Stepper {
+        void step(StockHomeRedirectService service, int by);
+    }
+
+    /** OK moves to the next choice. Left and right stay free for moving between the two tiles. */
+    private void wireStepper(int tileId, Stepper stepper) {
+        dialog.findViewById(tileId).setOnClickListener(v -> {
+            StockHomeRedirectService service = StockHomeRedirectService.running();
+            if (service == null) {
+                openSettings(Settings.ACTION_ACCESSIBILITY_SETTINGS);
+                return;
+            }
+            sounds.select();
+            stepper.step(service, 1);
+            refreshComfort();
+        });
+    }
+
+    private void refreshComfort() {
+        if (StockHomeRedirectService.running() == null) {
+            sleepValue.setText(R.string.cc_needs_service);
+            nightValue.setText(R.string.cc_needs_service);
+            return;
+        }
+        int left = SleepTimer.minutesLeft(ctx);
+        sleepValue.setText(left == 0 ? ctx.getString(R.string.cc_off) : ctx.getString(R.string.cc_minutes, left));
+        nightValue.setText(NightShade.savedMode(ctx).label);
     }
 
     private void open(boolean focusNetwork) {
@@ -196,6 +231,7 @@ final class ControlCenter {
         date.setText(dateFmt.format(now));
         refreshNetwork();
         refreshVolume();
+        refreshComfort();
         refreshStorage();
         refreshMemory();
     }
