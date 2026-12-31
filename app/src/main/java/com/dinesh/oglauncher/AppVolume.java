@@ -28,6 +28,7 @@ final class AppVolume {
     /** Panels that open over an app. Closing one must not reset the volume of the app below it. */
     private static final Set<String> PANELS = new HashSet<>(Arrays.asList(
             "com.google.android.apps.tv.launcherx",
+            "com.google.android.tvlauncher",
             "com.android.tv.settings",
             "com.tcl.suspension",
             "com.tcl.dashboard",

@@ -20,17 +20,21 @@ import android.view.accessibility.AccessibilityEvent;
 
 import androidx.annotation.Nullable;
 
+import java.util.Arrays;
 import java.util.HashSet;
+import java.util.List;
 import java.util.Set;
 
 /**
- * Observes Google TV Home without filtering keys, so its native dashboard and volume handling remain
- * available. Based on CleanYourTV's stock_home_redirect with key_filter disabled.
+ * Observes Google TV or Android TV Home without filtering keys, so the native dashboard and volume handling
+ * remain available. Based on CleanYourTV's stock_home_redirect with key_filter disabled.
  * It also hosts the sleep timer, night mode, power-on input and per-app volume, which have to work while
  * another app is in front.
  */
 public final class StockHomeRedirectService extends AccessibilityService {
-    private static final String STOCK_PACKAGE = "com.google.android.apps.tv.launcherx";
+    private static final String GOOGLE_TV_HOME = "com.google.android.apps.tv.launcherx";
+    private static final String ANDROID_TV_HOME = "com.google.android.tvlauncher";
+    private static final List<String> STOCK_PACKAGES = Arrays.asList(GOOGLE_TV_HOME, ANDROID_TV_HOME);
     /** LauncherDeepLink is an alias. Accessibility events carry the name of the real class. */
     private static final String GOOGLE_LINK_ACTIVITY = "com.google.apps.tiktok.nav.gateway.GatewayActivity";
     private static final long GOOGLE_LINK_MS = 4000;
@@ -99,11 +103,13 @@ public final class StockHomeRedirectService extends AccessibilityService {
         running = this;
 
         homeActivities.clear();
-        Intent home = new Intent(Intent.ACTION_MAIN)
-                .addCategory(Intent.CATEGORY_HOME).setPackage(STOCK_PACKAGE);
-        for (ResolveInfo result : getPackageManager().queryIntentActivities(
-                home, PackageManager.MATCH_DISABLED_COMPONENTS)) {
-            homeActivities.add(result.activityInfo.name);
+        for (String stockPackage : STOCK_PACKAGES) {
+            Intent home = new Intent(Intent.ACTION_MAIN)
+                    .addCategory(Intent.CATEGORY_HOME).setPackage(stockPackage);
+            for (ResolveInfo result : getPackageManager().queryIntentActivities(
+                    home, PackageManager.MATCH_DISABLED_COMPONENTS)) {
+                homeActivities.add(result.activityInfo.name);
+            }
         }
         probeAtBoot();
     }
@@ -126,7 +132,7 @@ public final class StockHomeRedirectService extends AccessibilityService {
         String pkg = event.getPackageName().toString();
         String className = event.getClassName().toString();
         appVolume.onWindow(pkg, className);
-        if (!STOCK_PACKAGE.equals(pkg)) return;
+        if (!STOCK_PACKAGES.contains(pkg)) return;
         if (GOOGLE_LINK_ACTIVITY.equals(className)) {
             googleLinkAt = SystemClock.elapsedRealtime();
             return;

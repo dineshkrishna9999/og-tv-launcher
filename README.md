@@ -60,12 +60,12 @@ You need ADB, and a TV with Android 8 or later and network debugging on. Downloa
 
 ```bash
 adb connect <tv-ip>:5555
-adb -s <tv-ip>:5555 install og-tv-launcher-v1.0.apk
+adb -s <tv-ip>:5555 install og-tv-launcher-v1.1.apk
 adb -s <tv-ip>:5555 shell am start -n com.dinesh.oglauncher/.MainActivity
 ```
 
-To open OG with the **Home** button on Google TV, do [step 4](#4-keep-the-original-remote-settings-menu-optional).
-The redirect does not support the older Android TV home screen (`com.google.android.tvlauncher`). On those TVs, open OG from its tile.
+To open OG with the **Home** button, do [step 4](#4-keep-the-original-remote-settings-menu-optional).
+It works with the Google TV home screen and with the older Android TV home screen.
 
 To change the settings for your TV, build the app with the steps below.
 
