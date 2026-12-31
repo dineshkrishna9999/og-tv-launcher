@@ -53,6 +53,22 @@ The pictures on the app cards are added by you. See [Build the OG Scenes](#build
 
 ## Quick Start
 
+### Install the APK (no build)
+
+You need ADB, and a TV with Android 8 or later and network debugging on. Download the APK from the
+[latest release](https://github.com/dineshkrishna9999/og-tv-launcher/releases/latest), then run:
+
+```bash
+adb connect <tv-ip>:5555
+adb -s <tv-ip>:5555 install og-tv-launcher-v1.0.apk
+adb -s <tv-ip>:5555 shell am start -n com.dinesh.oglauncher/.MainActivity
+```
+
+To open OG with the **Home** button on Google TV, do [step 4](#4-keep-the-original-remote-settings-menu-optional).
+The redirect does not support the older Android TV home screen (`com.google.android.tvlauncher`). On those TVs, open OG from its tile.
+
+To change the settings for your TV, build the app with the steps below.
+
 ### 1. Prerequisites
 - **JDK 17**
 - **Android SDK** (Platform 34, Build-Tools 34.0.0)
